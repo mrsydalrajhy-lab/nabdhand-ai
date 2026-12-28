@@ -54,10 +54,7 @@ document.addEventListener('keydown', e => {
 });
 
 /* ============================================================
-   3. 3D INTERACTIVE PARTICLE HAND
-      - Converges calmly from top & bottom
-      - True pseudo-3D depth projection & subtle tilt
-      - Weighted, tight mouse parting + 5s upward pulse
+   3. INTERACTIVE PARTICLE HAND (Classic Direct Repulsion + 5s Pulse)
    ============================================================ */
 (function initParticleHand() {
   const canvas = document.getElementById('particleHandCanvas');
@@ -67,10 +64,9 @@ document.addEventListener('keydown', e => {
   let width, height, dpr;
   let particles = [];
   const mouse = { x: -9999, y: -9999, radius: 34, active: false };
-  const tilt = { rx: 0, ry: 0, targetRx: 0, targetRy: 0 };
   let startTime = performance.now();
 
-  function build3DHandPoints(w, h) {
+  function buildSlantedHandMask(w, h) {
     const off = document.createElement('canvas');
     off.width = w;
     off.height = h;
@@ -100,13 +96,13 @@ document.addEventListener('keydown', e => {
     octx.roundRect(-52, -32, 104, 96, 30);
     octx.fill();
 
-    // 5 Articulated Fingers (natural curve, not over-splayed)
+    // 5 Articulated Fingers
     const fingers = [
-      { x1: -44, y1: 30, cx: -82, cy: 10,  x2: -98, y2: -22,  w: 21 },
-      { x1: -34, y1: -26, cx: -44, cy: -80, x2: -49, y2: -140, w: 18 },
-      { x1: -10, y1: -30, cx: -13, cy: -92, x2: -15, y2: -158, w: 19 },
-      { x1: 17,  y1: -26, cx: 20,  cy: -84, x2: 22,  y2: -146, w: 18 },
-      { x1: 40,  y1: -14, cx: 48,  cy: -60, x2: 53,  y2: -112, w: 15 }
+      { x1: -44, y1: 30, cx: -86, cy: 6,   x2: -104, y2: -28,  w: 21 },
+      { x1: -36, y1: -26, cx: -48, cy: -84, x2: -54, y2: -146, w: 18 },
+      { x1: -10, y1: -30, cx: -14, cy: -96, x2: -16, y2: -166, w: 19 },
+      { x1: 18,  y1: -26, cx: 22,  cy: -88, x2: 24,  y2: -152, w: 18 },
+      { x1: 42,  y1: -12, cx: 52,  cy: -62, x2: 58,  y2: -116, w: 15 }
     ];
 
     fingers.forEach(f => {
@@ -121,21 +117,13 @@ document.addEventListener('keydown', e => {
     octx.restore();
 
     const imgData = octx.getImageData(0, 0, w, h).data;
-    const step = Math.max(4, Math.floor(Math.min(w, h) / 114));
+    const step = Math.max(4, Math.floor(Math.min(w, h) / 112));
     const pts = [];
-
-    const cx = w / 2;
-    const cy = h / 2;
 
     for (let y = 0; y < h; y += step) {
       for (let x = 0; x < w; x += step) {
         if (imgData[(y * w + x) * 4 + 3] > 128) {
-          const dx = x - cx;
-          const dy = y - cy;
-          // Subtle cylindrical 3D volume across palm/forearm and fingers
-          const radial = Math.max(0, 1 - Math.hypot(dx, dy) / (Math.min(w, h) * 0.48));
-          const zBase = (Math.sin(dx * 0.03) * 0.5 + 0.5) * 34 * radial + (Math.random() - 0.5) * 18;
-          pts.push({ x: dx, y: dy, z: zBase });
+          pts.push({ x, y });
         }
       }
     }
@@ -152,27 +140,22 @@ document.addEventListener('keydown', e => {
     canvas.height = height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const targets = build3DHandPoints(width, height);
+    const targets = buildSlantedHandMask(width, height);
     const palette = ['#1E3A8A', '#1D4ED8', '#2563EB', '#0284C7'];
-    const cx = width / 2;
-    const cy = height / 2;
 
     particles = targets.map((t, idx) => {
       const fromTop = idx % 2 === 0;
-      const isRed = idx % 13 === 0;
+      const isRed = idx % 12 === 0;
       return {
         tx: t.x,
         ty: t.y,
-        tz: t.z,
-        x: t.x + (Math.random() - 0.5) * 48,
-        y: fromTop ? (-cy - 30 - Math.random() * 140) : (cy + 30 + Math.random() * 140),
-        z: t.z + (Math.random() - 0.5) * 60,
+        x: t.x + (Math.random() - 0.5) * 60,
+        y: fromTop ? (-20 - Math.random() * 140) : (height + 20 + Math.random() * 140),
         vx: 0,
         vy: 0,
-        vz: 0,
-        size: isRed ? 1.45 : 1.22,
+        size: isRed ? 1.45 : 1.25,
         color: isRed ? '#B91C3B' : palette[idx % palette.length],
-        ease: 0.034 + Math.random() * 0.018
+        ease: 0.042 + Math.random() * 0.022
       };
     });
 
@@ -187,102 +170,40 @@ document.addEventListener('keydown', e => {
     const pulseActive = cycle < 1.35;
     const pulseY = height - (cycle / 1.35) * (height + 80) + 40;
 
-    // Gentle idle 3D breathing + pointer tilt
-    const idleYaw = Math.sin(elapsed * 0.55) * 0.16;
-    const idlePitch = Math.cos(elapsed * 0.42) * 0.06;
-
-    if (mouse.active) {
-      const nx = (mouse.x / width - 0.5) * 2;
-      const ny = (mouse.y / height - 0.5) * 2;
-      tilt.targetRy = nx * 0.28;
-      tilt.targetRx = -ny * 0.16;
-    } else {
-      tilt.targetRy = idleYaw;
-      tilt.targetRx = idlePitch;
-    }
-
-    tilt.rx += (tilt.targetRx - tilt.rx) * 0.06;
-    tilt.ry += (tilt.targetRy - tilt.ry) * 0.06;
-
-    const cosY = Math.cos(tilt.ry);
-    const sinY = Math.sin(tilt.ry);
-    const cosX = Math.cos(tilt.rx);
-    const sinX = Math.sin(tilt.rx);
-
-    const cx = width / 2;
-    const cy = height / 2;
-    const fov = 560;
-
-    const projected = [];
-
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
 
-      // Calm spring convergence from top & bottom
       p.vx += (p.tx - p.x) * p.ease;
       p.vy += (p.ty - p.y) * p.ease;
-      p.vz += (p.tz - p.z) * p.ease;
 
-      // Rotate 3D coordinates before screen-space mouse check
-      const x1 = p.x * cosY - p.z * sinY;
-      const z1 = p.x * sinY + p.z * cosY;
-      const y2 = p.y * cosX - z1 * sinX;
-      const z2 = p.y * sinX + z1 * cosX;
-
-      const scale3d = fov / (fov + z2 + 120);
-      let sx = cx + x1 * scale3d;
-      let sy = cy + y2 * scale3d;
-
-      // Weighted, composed mouse parting (no erratic scattering)
       if (mouse.active) {
-        const mdx = sx - mouse.x;
-        const mdy = sy - mouse.y;
+        const mdx = p.x - mouse.x;
+        const mdy = p.y - mouse.y;
         const dist = Math.hypot(mdx, mdy);
         if (dist < mouse.radius && dist > 0.01) {
-          const force = Math.pow((mouse.radius - dist) / mouse.radius, 1.7);
-          const push = force * 3.1;
+          const force = Math.pow((mouse.radius - dist) / mouse.radius, 1.6);
+          const push = force * 3.8;
           p.vx += (mdx / dist) * push;
           p.vy += (mdy / dist) * push;
         }
       }
 
-      // High damping for composed, heavy feel
-      p.vx *= 0.82;
-      p.vy *= 0.82;
-      p.vz *= 0.82;
+      p.vx *= 0.80;
+      p.vy *= 0.80;
       p.x += p.vx;
       p.y += p.vy;
-      p.z += p.vz;
 
       let glow = 0;
       if (pulseActive) {
-        const dPulse = Math.abs(sy - pulseY);
-        if (dPulse < 28) glow = 1 - dPulse / 28;
+        const dPulse = Math.abs(p.y - pulseY);
+        if (dPulse < 26) glow = 1 - dPulse / 26;
       }
 
-      projected.push({
-        sx,
-        sy,
-        z: z2,
-        scale3d,
-        size: p.size,
-        color: p.color,
-        glow
-      });
-    }
-
-    // Back-to-front depth sorting for natural 3D layering
-    projected.sort((a, b) => a.z - b.z);
-
-    for (let i = 0; i < projected.length; i++) {
-      const pt = projected[i];
-      const depthAlpha = Math.max(0.32, Math.min(0.96, 0.58 + pt.z / 130));
-      const r = (pt.size + pt.glow * 1.05) * Math.max(0.75, Math.min(1.3, pt.scale3d));
-
-      ctx.fillStyle = pt.glow > 0.35 ? '#E11D48' : pt.color;
-      ctx.globalAlpha = Math.min(1, depthAlpha + pt.glow * 0.2);
+      const s = p.size + glow * 1.05;
+      ctx.fillStyle = glow > 0.35 ? '#E11D48' : p.color;
+      ctx.globalAlpha = 0.84 + glow * 0.16;
       ctx.beginPath();
-      ctx.arc(pt.sx, pt.sy, r, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, s, 0, Math.PI * 2);
       ctx.fill();
     }
 
