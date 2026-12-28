@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NabdHand — Open-Source Smart Prosthetic Hand</title>
-  <meta name="description" content="An open-source smart prosthetic hand prototype combining muscle-signal AI classification, 5-finger servo control, and 3D-printable design." />
+  <meta name="description" content="An open-source smart prosthetic hand prototype developed in Taiz, Yemen, combining muscle-signal classification, 5-finger servo control, and 3D-printable mechanical design." />
 
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F172A'/%3E%3Ccircle cx='32' cy='32' r='12' fill='%231D4ED8'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23E11D48'/%3E%3C/svg%3E" />
 
@@ -47,9 +47,9 @@
   </aside>
 
   <div class="page-shell">
-    <!-- STICKY TOP BAR -->
+    <!-- STICKY TOP BAR (Fixed horizontal layout across languages) -->
     <header class="top-bar">
-      <div class="container top-bar-inner">
+      <div class="container top-bar-inner" dir="ltr">
         <div class="top-left">
           <span class="pulse-dot"></span>
           <span data-i18n="topBrand">NabdHand</span>
@@ -67,7 +67,7 @@
         <div>
           <div class="eyebrow">
             <span class="eyebrow-bar"></span>
-            <span data-i18n="heroEyebrow">First Step Toward Accessible Smart Prosthetics</span>
+            <span data-i18n="heroEyebrow">An Initial Step Toward Accessible Smart Prosthetics</span>
           </div>
 
           <h1 data-i18n="heroTitle">
@@ -75,36 +75,36 @@
           </h1>
 
           <p class="hero-lead" data-i18n="heroLead">
-            An open-source prototype for a low-cost smart prosthetic hand built in Yemen, uniting a 96.02% accurate muscle-signal classifier with five-finger servo control and a 3D-printable mechanical frame.
+            An open-source digital prototype for a low-cost smart prosthetic hand initiated in Taiz, Yemen, bringing together muscle-signal classification, five-finger servo control, and a 3D-printable mechanical structure.
           </p>
 
           <div class="hero-actions">
             <a href="#mechatronics" class="btn btn-primary" data-i18n="btnTrySim">Test Live Circuit</a>
             <a href="#ai-engine" class="btn btn-secondary" data-i18n="btnExploreAI">Explore AI Lab</a>
-            <a href="https://github.com/mrsydalrajhy-lab" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="btnGithub">Source Code ↗</a>
+            <a href="https://github.com/mrsydalrajhy-lab/nabdhand-ai" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="btnGithub">Source Code ↗</a>
           </div>
 
           <div class="metrics-strip">
             <div class="metric-cell">
               <div class="metric-val blue">96.02%</div>
-              <div class="metric-lbl" data-i18n="m1">Model Accuracy</div>
+              <div class="metric-lbl" data-i18n="m1">Test Accuracy</div>
             </div>
             <div class="metric-cell">
               <div class="metric-val">11,678</div>
-              <div class="metric-lbl" data-i18n="m2">Muscle Samples</div>
+              <div class="metric-lbl" data-i18n="m2">EMG Samples</div>
             </div>
             <div class="metric-cell">
               <div class="metric-val">5</div>
               <div class="metric-lbl" data-i18n="m3">Independent Fingers</div>
             </div>
             <div class="metric-cell">
-              <div class="metric-val crimson"><$250</div>
-              <div class="metric-lbl" data-i18n="m4">Target Local Cost</div>
+              <div class="metric-val crimson">4</div>
+              <div class="metric-lbl" data-i18n="m4">Classified Gestures</div>
             </div>
           </div>
         </div>
 
-        <!-- CLEAN INTERACTIVE PARTICLE HAND -->
+        <!-- 3D INTERACTIVE PARTICLE HAND -->
         <div class="hand-stage">
           <canvas id="particleHandCanvas"></canvas>
         </div>
@@ -120,60 +120,49 @@
             <h2 data-i18n="missionTitle">Where This Idea Began</h2>
           </div>
           <p class="sec-sub" data-i18n="missionSub">
-            This is what we could build today with our current capabilities, and we hope to develop it further in the future.
+            We have not solved this problem yet. This is simply what we could build today while learning, so a real path can begin.
           </p>
         </div>
 
         <div class="mission-grid">
           <div class="editorial-card">
             <div class="editorial-quote" data-i18n="missionQuote">
-              "The idea began when we saw children who had no part in this war and no fault in it, yet lost their limbs while simply wanting to play, write, and live their dreams."
+              "Inside the hospitals of Taiz, you see children who had no part in the war and no fault in any of it, losing their limbs at an age when they should only be holding a pen and playing."
             </div>
             <div class="editorial-body">
               <p data-i18n="missionP1">
-                Across Yemen, years of conflict and landmines have left thousands of civilians, including children, living without a hand. They want to hold a pen, play with their friends, and live with dignity, yet their families cannot afford the cost of smart prosthetic limbs.
+                Living through war and siege in Taiz, we witnessed firsthand the painful difference between types of amputation. A child who loses a leg can sometimes receive a simple, lightweight prosthetic to help them stand and walk again. A child who loses a hand is usually left with no functional replacement at all, unable to write their schoolwork or rely on themselves, because commercial smart hands remain far beyond what ordinary families here can afford.
               </p>
               <p data-i18n="missionP2">
-                Smart prosthetic hands that respond to muscle signals cost tens of thousands of dollars globally. When imported into Yemen through intermediaries, shipping barriers and the lack of local repair make them completely out of reach for ordinary families.
+                We also understand a real dilemma in charitable support. Donors naturally prefer funding a ready-made imported limb, even at a very high cost, because it solves an urgent need for one child today. That instinct is completely understandable. Yet over the longer term, if resources spent importing one or two commercial limbs are pooled into local development and open designs, they could open the door to helping three children or more at a far lower cost.
               </p>
               <p data-i18n="missionP3">
-                We say this honestly: this is what we were able to build today. We have not solved the problem yet, but we are laying an open foundation so that with future development, local manufacturing, and support, it can become far cheaper, stronger, and within reach of those who need it.
+                We say this plainly and without exaggeration: what we built here has not solved the problem, not even a small fraction of it. Turning a digital prototype into a safe, physical hand in Yemen requires fabrication workshops, specialized tools, and rigorous testing that are difficult to access today. This project is simply a first glimpse and what we were able to accomplish while still students. We keep every file open, and once we complete our studies, we intend to continue developing and testing it until a practical, low-cost local solution becomes possible.
               </p>
             </div>
           </div>
 
-          <div class="cost-card">
+          <div class="reality-card">
             <div>
-              <div class="cost-title" data-i18n="costTitle">Estimated Cost Gap</div>
-              <div class="bar-group" style="margin-top:20px;">
-                <div>
-                  <div class="bar-row-head">
-                    <span data-i18n="c1">Commercial Smart Hand Globally</span>
-                    <span class="bar-price">$20,000 – $50,000</span>
-                  </div>
-                  <div class="bar-track"><div class="bar-fill commercial"></div></div>
+              <div class="cost-title" data-i18n="realityTitle">Context & Current Scope</div>
+              <div class="reality-list">
+                <div class="reality-item">
+                  <div class="reality-head" data-i18n="r1Title">Global Access Gap</div>
+                  <p data-i18n="r1Desc">Reports by the WHO and ICRC consistently highlight that high commercial prices and a lack of local maintenance keep assistive prosthetics out of reach for most people in conflict-affected and low-income regions.</p>
                 </div>
-
-                <div>
-                  <div class="bar-row-head">
-                    <span data-i18n="c2">Imported Motorized Limb in Yemen</span>
-                    <span class="bar-price" style="color:var(--crimson);">$3,500 – $8,000+</span>
-                  </div>
-                  <div class="bar-track"><div class="bar-fill imported"></div></div>
+                <div class="reality-item">
+                  <div class="reality-head" data-i18n="r2Title">Two Verified Digital Modules</div>
+                  <p data-i18n="r2Desc">Currently, the EMG classifier (Python) and the 5-finger servo circuit (Wokwi) operate and are validated independently. Connecting them on physical hardware is the focus of the next phase.</p>
                 </div>
-
-                <div>
-                  <div class="bar-row-head">
-                    <span data-i18n="c3">Target Local 3D-Printed Build</span>
-                    <span class="bar-price" style="color:var(--blue);">$150 – $250</span>
-                  </div>
-                  <div class="bar-track"><div class="bar-fill local"></div></div>
+                <div class="reality-item">
+                  <div class="reality-head" data-i18n="r3Title">Why Open-Source & 3D Printing?</div>
+                  <p data-i18n="r3Desc">Using open 3D-printable structures and widely available electronic components removes proprietary markups and makes future local assembly and repair feasible.</p>
                 </div>
               </div>
             </div>
 
             <div class="impact-note" data-i18n="impactNote">
-              <strong>Open for Future Support:</strong> Every model, circuit diagram, and 3D design here is open source, ready for local workshops, volunteers, or supporters to help turn into a physical limb.
+              <strong>Open Foundation:</strong> All code, evaluation charts, circuit files, and 3D models are published openly for students, workshops, and supporters to build upon.
             </div>
           </div>
         </div>
@@ -182,17 +171,17 @@
           <div class="pipe-step">
             <span class="pipe-num" data-i18n="st1">Step 01</span>
             <h3 data-i18n="p1Title">Reading Muscle Signals</h3>
-            <p data-i18n="p1Desc">Surface sensors read tiny electrical signals from forearm muscles across 8 channels and 8 time steps, forming 64 numerical features.</p>
+            <p data-i18n="p1Desc">Surface EMG sensors record subtle electrical activity from forearm muscles across 8 channels and 8 time steps, producing 64 numerical features per sample.</p>
           </div>
           <div class="pipe-step">
             <span class="pipe-num" data-i18n="st2">Step 02</span>
             <h3 data-i18n="p2Title">AI Gesture Classification</h3>
-            <p data-i18n="p2Desc">Our trained HistGradientBoosting model classifies the intended hand movement with 96.02% accuracy on unseen test data.</p>
+            <p data-i18n="p2Desc">Our trained HistGradientBoosting model classifies four distinct hand gestures with 96.02% test accuracy on 2,336 unseen recorded samples.</p>
           </div>
           <div class="pipe-step">
             <span class="pipe-num" data-i18n="st3">Step 03</span>
             <h3 data-i18n="p3Title">Five-Finger Actuation</h3>
-            <p data-i18n="p3Desc">The controller converts each decision into servo angles from 0 to 90 degrees to move five independent fingers inside a 3D-printed frame.</p>
+            <p data-i18n="p3Desc">The microcontroller translates each gesture into servo angles between 0 and 90 degrees to drive five independent fingers inside a 3D-printed frame.</p>
           </div>
         </div>
       </div>
@@ -207,15 +196,15 @@
             <h2 data-i18n="aiTitle">Muscle Signal Classification</h2>
           </div>
           <p class="sec-sub" data-i18n="aiSub">
-            Trained and evaluated on 11,678 real muscle-signal recordings across four hand gestures using standardized pipelines.
+            Trained and evaluated on 11,678 recorded forearm EMG samples across four hand gestures using standardized preprocessing pipelines.
           </p>
         </div>
 
         <div class="ai-lab">
           <div class="lab-top">
             <div>
-              <h3 style="font-size:1.05rem; font-weight:700;" data-i18n="labTitle">Interactive Gesture Simulator</h3>
-              <p style="font-size:0.88rem; color:var(--ink-muted);" data-i18n="labSub">Choose a gesture to view its signal pattern, model precision, and target finger angles.</p>
+              <h3 style="font-size:1.05rem; font-weight:700;" data-i18n="labTitle">Gesture Output Demonstration</h3>
+              <p style="font-size:0.88rem; color:var(--ink-muted);" data-i18n="labSub">Illustrative view showing each gesture's recorded F1 score, signal pattern, and mapped finger angles.</p>
             </div>
             <div class="gesture-tabs" id="gestureTabs">
               <button class="g-btn active" data-gesture="0" data-i18n="g0">Full Fist</button>
@@ -228,7 +217,7 @@
           <div class="lab-body">
             <div class="wave-box">
               <div class="wave-meta">
-                <span data-i18n="waveTitle">Muscle Signal Waveform</span>
+                <span data-i18n="waveTitle">Illustrative EMG Waveform</span>
                 <span id="wavePeak" style="font-family:var(--font-mono); direction:ltr;">±108 µV</span>
               </div>
               <canvas id="emgWaveCanvas"></canvas>
@@ -237,7 +226,7 @@
             <div class="servo-panel">
               <div class="pred-banner">
                 <div>
-                  <div style="font-size:0.74rem; color:var(--ink-muted); font-weight:600;" data-i18n="predLabel">Model Prediction</div>
+                  <div style="font-size:0.74rem; color:var(--ink-muted); font-weight:600;" data-i18n="predLabel">Classified Gesture</div>
                   <div class="pred-class" id="predClass">Full Fist</div>
                 </div>
                 <div class="pred-conf" id="predConf">F1: 0.99</div>
@@ -299,7 +288,7 @@
             </div>
             <div class="chart-caption">
               <h4 data-i18n="ch3Title">Raw Muscle Signal Patterns</h4>
-              <p data-i18n="ch3Desc">Distinct electrical patterns across eight forearm channels allow reliable separation between gestures.</p>
+              <p data-i18n="ch3Desc">Distinct electrical amplitudes across eight forearm channels enable reliable separation between gestures.</p>
             </div>
           </article>
         </div>
@@ -388,7 +377,7 @@
             <h2 data-i18n="teamTitle">What We Built and What Comes Next</h2>
           </div>
           <p class="sec-sub" data-i18n="teamSub">
-            Clear roles, open files, and a realistic roadmap from today's digital prototype to a physical hand.
+            Clear roles, open files, and an honest path from today's student prototype to future physical development.
           </p>
         </div>
 
@@ -396,17 +385,17 @@
           <div class="phase-card current">
             <span class="phase-tag" data-i18n="ph1Tag">Phase 01 · Completed</span>
             <h3 data-i18n="ph1Title">Digital Prototype & AI Model</h3>
-            <p data-i18n="ph1Desc">Trained the muscle-signal model to 96.02% accuracy, verified the five-finger control circuit, and completed the 3D mechanical model.</p>
+            <p data-i18n="ph1Desc">Trained the muscle-signal model to 96.02% test accuracy on recorded data, verified the five-finger control circuit, and completed the 3D mechanical model.</p>
           </div>
           <div class="phase-card">
             <span class="phase-tag" data-i18n="ph2Tag">Phase 02 · Next</span>
-            <h3 data-i18n="ph2Title">Local 3D-Printed Unit</h3>
-            <p data-i18n="ph2Desc">Printing the physical structure locally, assembling affordable motors and surface sensors, and testing real-time response.</p>
+            <h3 data-i18n="ph2Title">Local 3D Print & Sensor Calibration</h3>
+            <p data-i18n="ph2Desc">Printing the physical structure locally, integrating affordable servos and fewer low-cost surface sensors, and retraining the model for real-time hardware response.</p>
           </div>
           <div class="phase-card">
-            <span class="phase-tag" data-i18n="ph3Tag">Phase 03 · Future</span>
-            <h3 data-i18n="ph3Title">Wider Access & Lower Limbs</h3>
-            <p data-i18n="ph3Desc">Collaborating with supporters and local workshops to reach families in need and expand the open design to lower limbs.</p>
+            <span class="phase-tag" data-i18n="ph3Tag">Phase 03 · After Graduation</span>
+            <h3 data-i18n="ph3Title">Sustained Local Development</h3>
+            <p data-i18n="ph3Desc">Dedicating deeper engineering work after graduation alongside local workshops and supporters to refine durability and reach families in need.</p>
           </div>
         </div>
 
@@ -421,7 +410,7 @@
                 </div>
               </div>
               <p class="member-bio" style="margin-top:16px;" data-i18n="omarBio">
-                Built the muscle-signal classification pipeline, compared three machine learning algorithms to reach 96.02% accuracy, generated the evaluation charts, and designed and developed this interactive showcase.
+                Built the muscle-signal classification pipeline, compared three machine learning algorithms to reach 96.02% test accuracy, generated the evaluation charts, and designed and developed this interactive showcase.
               </p>
             </div>
             <div class="tags">
