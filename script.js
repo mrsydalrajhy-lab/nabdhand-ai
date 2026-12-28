@@ -20,31 +20,57 @@ const revealObserver = new IntersectionObserver(entries => {
 document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
 
 /* ============================================================
-   2. CAD FULLSCREEN TOGGLE
+   2. CAD FULLSCREEN TOGGLE (Native + iOS/Mobile CSS Fallback)
    ============================================================ */
 function toggleCadFullscreen() {
   const box = document.getElementById('cadViewerBox');
-  if (!document.fullscreenElement) {
-    if (box.requestFullscreen) box.requestFullscreen();
+  if (!box) return;
+
+  const isCssFs = box.classList.contains('is-fullscreen');
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+    box.classList.remove('is-fullscreen');
+    return;
+  }
+  if (isCssFs) {
+    box.classList.remove('is-fullscreen');
+    return;
+  }
+
+  if (box.requestFullscreen) {
+    box.requestFullscreen().catch(() => {
+      box.classList.add('is-fullscreen');
+    });
   } else {
-    if (document.exitFullscreen) document.exitFullscreen();
+    box.classList.add('is-fullscreen');
   }
 }
 
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    const box = document.getElementById('cadViewerBox');
+    if (box) box.classList.remove('is-fullscreen');
+  }
+});
+
 /* ============================================================
-   3. INTERACTIVE PARTICLE HAND (Calm, Weighted Physics + 5s Pulse)
+   3. 3D INTERACTIVE PARTICLE HAND
+      - Converges calmly from top & bottom
+      - True pseudo-3D depth projection & subtle tilt
+      - Weighted, tight mouse parting + 5s upward pulse
    ============================================================ */
 (function initParticleHand() {
   const canvas = document.getElementById('particleHandCanvas');
+  if (!canvas) return;
   const ctx = canvas.getContext('2d');
 
   let width, height, dpr;
   let particles = [];
-  // Tight, composed repulsion radius
-  const mouse = { x: -9999, y: -9999, radius: 36, active: false };
+  const mouse = { x: -9999, y: -9999, radius: 34, active: false };
+  const tilt = { rx: 0, ry: 0, targetRx: 0, targetRy: 0 };
   let startTime = performance.now();
 
-  function buildSlantedHandMask(w, h) {
+  function build3DHandPoints(w, h) {
     const off = document.createElement('canvas');
     off.width = w;
     off.height = h;
@@ -74,13 +100,13 @@ function toggleCadFullscreen() {
     octx.roundRect(-52, -32, 104, 96, 30);
     octx.fill();
 
-    // 5 Articulated Fingers
+    // 5 Articulated Fingers (natural curve, not over-splayed)
     const fingers = [
-      { x1: -44, y1: 30, cx: -86, cy: 6, x2: -104, y2: -28, w: 21 },
-      { x1: -36, y1: -26, cx: -48, cy: -84, x2: -54, y2: -146, w: 18 },
-      { x1: -10, y1: -30, cx: -14, cy: -96, x2: -16, y2: -166, w: 19 },
-      { x1: 18,  y1: -26, cx: 22,  cy: -88, x2: 24,  y2: -152, w: 18 },
-      { x1: 42,  y1: -12, cx: 52,  cy: -62, x2: 58,  y2: -116, w: 15 }
+      { x1: -44, y1: 30, cx: -82, cy: 10,  x2: -98, y2: -22,  w: 21 },
+      { x1: -34, y1: -26, cx: -44, cy: -80, x2: -49, y2: -140, w: 18 },
+      { x1: -10, y1: -30, cx: -13, cy: -92, x2: -15, y2: -158, w: 19 },
+      { x1: 17,  y1: -26, cx: 20,  cy: -84, x2: 22,  y2: -146, w: 18 },
+      { x1: 40,  y1: -14, cx: 48,  cy: -60, x2: 53,  y2: -112, w: 15 }
     ];
 
     fingers.forEach(f => {
@@ -95,13 +121,21 @@ function toggleCadFullscreen() {
     octx.restore();
 
     const imgData = octx.getImageData(0, 0, w, h).data;
-    const step = Math.max(4, Math.floor(Math.min(w, h) / 112));
+    const step = Math.max(4, Math.floor(Math.min(w, h) / 114));
     const pts = [];
+
+    const cx = w / 2;
+    const cy = h / 2;
 
     for (let y = 0; y < h; y += step) {
       for (let x = 0; x < w; x += step) {
         if (imgData[(y * w + x) * 4 + 3] > 128) {
-          pts.push({ x, y });
+          const dx = x - cx;
+          const dy = y - cy;
+          // Subtle cylindrical 3D volume across palm/forearm and fingers
+          const radial = Math.max(0, 1 - Math.hypot(dx, dy) / (Math.min(w, h) * 0.48));
+          const zBase = (Math.sin(dx * 0.03) * 0.5 + 0.5) * 34 * radial + (Math.random() - 0.5) * 18;
+          pts.push({ x: dx, y: dy, z: zBase });
         }
       }
     }
@@ -118,23 +152,30 @@ function toggleCadFullscreen() {
     canvas.height = height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const targets = buildSlantedHandMask(width, height);
+    const targets = build3DHandPoints(width, height);
     const palette = ['#1E3A8A', '#1D4ED8', '#2563EB', '#0284C7'];
+    const cx = width / 2;
+    const cy = height / 2;
 
     particles = targets.map((t, idx) => {
-      const isRed = (idx % 12 === 0);
+      const fromTop = idx % 2 === 0;
+      const isRed = idx % 13 === 0;
       return {
         tx: t.x,
         ty: t.y,
-        x: t.x + (Math.random() - 0.5) * 70,
-        y: height + 18 + Math.random() * 160,
+        tz: t.z,
+        x: t.x + (Math.random() - 0.5) * 48,
+        y: fromTop ? (-cy - 30 - Math.random() * 140) : (cy + 30 + Math.random() * 140),
+        z: t.z + (Math.random() - 0.5) * 60,
         vx: 0,
         vy: 0,
-        size: isRed ? 1.45 : 1.25,
-        color: isRed ? '#BE123C' : palette[idx % palette.length],
-        ease: 0.042 + Math.random() * 0.022
+        vz: 0,
+        size: isRed ? 1.45 : 1.22,
+        color: isRed ? '#B91C3B' : palette[idx % palette.length],
+        ease: 0.034 + Math.random() * 0.018
       };
     });
+
     startTime = performance.now();
   }
 
@@ -146,46 +187,106 @@ function toggleCadFullscreen() {
     const pulseActive = cycle < 1.35;
     const pulseY = height - (cycle / 1.35) * (height + 80) + 40;
 
+    // Gentle idle 3D breathing + pointer tilt
+    const idleYaw = Math.sin(elapsed * 0.55) * 0.16;
+    const idlePitch = Math.cos(elapsed * 0.42) * 0.06;
+
+    if (mouse.active) {
+      const nx = (mouse.x / width - 0.5) * 2;
+      const ny = (mouse.y / height - 0.5) * 2;
+      tilt.targetRy = nx * 0.28;
+      tilt.targetRx = -ny * 0.16;
+    } else {
+      tilt.targetRy = idleYaw;
+      tilt.targetRx = idlePitch;
+    }
+
+    tilt.rx += (tilt.targetRx - tilt.rx) * 0.06;
+    tilt.ry += (tilt.targetRy - tilt.ry) * 0.06;
+
+    const cosY = Math.cos(tilt.ry);
+    const sinY = Math.sin(tilt.ry);
+    const cosX = Math.cos(tilt.rx);
+    const sinX = Math.sin(tilt.rx);
+
+    const cx = width / 2;
+    const cy = height / 2;
+    const fov = 560;
+
+    const projected = [];
+
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
 
-      // Calm spring return
+      // Calm spring convergence from top & bottom
       p.vx += (p.tx - p.x) * p.ease;
       p.vy += (p.ty - p.y) * p.ease;
+      p.vz += (p.tz - p.z) * p.ease;
 
-      // Weighted, gentle mouse parting (no erratic scattering)
+      // Rotate 3D coordinates before screen-space mouse check
+      const x1 = p.x * cosY - p.z * sinY;
+      const z1 = p.x * sinY + p.z * cosY;
+      const y2 = p.y * cosX - z1 * sinX;
+      const z2 = p.y * sinX + z1 * cosX;
+
+      const scale3d = fov / (fov + z2 + 120);
+      let sx = cx + x1 * scale3d;
+      let sy = cy + y2 * scale3d;
+
+      // Weighted, composed mouse parting (no erratic scattering)
       if (mouse.active) {
-        const mdx = p.x - mouse.x;
-        const mdy = p.y - mouse.y;
+        const mdx = sx - mouse.x;
+        const mdy = sy - mouse.y;
         const dist = Math.hypot(mdx, mdy);
         if (dist < mouse.radius && dist > 0.01) {
-          const force = Math.pow((mouse.radius - dist) / mouse.radius, 1.6);
-          const push = force * 3.8;
+          const force = Math.pow((mouse.radius - dist) / mouse.radius, 1.7);
+          const push = force * 3.1;
           p.vx += (mdx / dist) * push;
           p.vy += (mdy / dist) * push;
         }
       }
 
       // High damping for composed, heavy feel
-      p.vx *= 0.80;
-      p.vy *= 0.80;
+      p.vx *= 0.82;
+      p.vy *= 0.82;
+      p.vz *= 0.82;
       p.x += p.vx;
       p.y += p.vy;
+      p.z += p.vz;
 
       let glow = 0;
       if (pulseActive) {
-        const dPulse = Math.abs(p.y - pulseY);
-        if (dPulse < 26) glow = 1 - dPulse / 26;
+        const dPulse = Math.abs(sy - pulseY);
+        if (dPulse < 28) glow = 1 - dPulse / 28;
       }
 
-      const s = p.size + glow * 1.05;
-      ctx.fillStyle = glow > 0.35 ? '#E11D48' : p.color;
-      ctx.globalAlpha = 0.84 + glow * 0.16;
+      projected.push({
+        sx,
+        sy,
+        z: z2,
+        scale3d,
+        size: p.size,
+        color: p.color,
+        glow
+      });
+    }
+
+    // Back-to-front depth sorting for natural 3D layering
+    projected.sort((a, b) => a.z - b.z);
+
+    for (let i = 0; i < projected.length; i++) {
+      const pt = projected[i];
+      const depthAlpha = Math.max(0.32, Math.min(0.96, 0.58 + pt.z / 130));
+      const r = (pt.size + pt.glow * 1.05) * Math.max(0.75, Math.min(1.3, pt.scale3d));
+
+      ctx.fillStyle = pt.glow > 0.35 ? '#E11D48' : pt.color;
+      ctx.globalAlpha = Math.min(1, depthAlpha + pt.glow * 0.2);
       ctx.beginPath();
-      ctx.arc(p.x, p.y, s, 0, Math.PI * 2);
+      ctx.arc(pt.sx, pt.sy, r, 0, Math.PI * 2);
       ctx.fill();
     }
 
+    ctx.globalAlpha = 1;
     requestAnimationFrame(animate);
   }
 
@@ -329,40 +430,43 @@ const TRANSLATIONS = {
     topCenter: 'Open-Source Smart Prosthetic Hand Prototype',
     heroEyebrow: 'An Initial Step Toward Accessible Smart Prosthetics',
     heroTitle: 'Restoring Motion Through <span class="accent">Accessible Bionic</span> Design.',
-    heroLead: 'An open-source prototype for a low-cost smart prosthetic hand developed in Yemen, combining a 96.02% accurate muscle-signal classifier with five-finger servo control and a 3D-printable mechanical structure.',
+    heroLead: 'An open-source digital prototype for a low-cost smart prosthetic hand initiated in Taiz, Yemen, bringing together muscle-signal classification, five-finger servo control, and a 3D-printable mechanical structure.',
     btnTrySim: 'Test Live Circuit',
     btnExploreAI: 'Explore AI Lab',
     btnGithub: 'Source Code ↗',
-    m1: 'Model Accuracy', m2: 'Muscle Samples', m3: 'Independent Fingers', m4: 'Target Local Cost',
+    m1: 'Test Accuracy', m2: 'EMG Samples', m3: 'Independent Fingers', m4: 'Classified Gestures',
     idx02: '02 · The Story',
     missionTitle: 'Where This Idea Began',
-    missionSub: 'This is what we were able to build today with our current means, laying an open foundation for future development.',
-    missionQuote: '"The idea began when we saw children who had no part in this war and no fault in it, yet lost their limbs while simply wanting to play, write, and live their dreams."',
-    missionP1: 'Across Yemen, years of conflict and landmines have left thousands of civilians, including children, living without a hand. They wish to hold a pen, play with their peers, and live with dignity, yet their families cannot afford the cost of smart prosthetic limbs.',
-    missionP2: 'Commercial smart prosthetic hands that respond to muscle signals cost tens of thousands of dollars globally. When imported into Yemen through intermediaries, shipping barriers and the absence of local maintenance place them completely beyond the reach of ordinary families.',
-    missionP3: 'We state this clearly: this prototype has not yet solved the problem. It is what we could accomplish today with the tools available to us, published openly so that through future development, local manufacturing, and community support, it can become far more affordable, reliable, and accessible.',
-    costTitle: 'Estimated Cost Gap',
-    c1: 'Commercial Smart Hand Globally',
-    c2: 'Imported Motorized Limb in Yemen',
-    c3: 'Target Local 3D-Printed Build',
-    impactNote: '<strong>Open for Future Support:</strong> Every model, circuit diagram, and 3D design presented here is openly documented, ready for local workshops, volunteers, or supporters to help turn into a physical limb.',
-    st1: 'Step 01', p1Title: 'Reading Muscle Signals', p1Desc: 'Surface sensors capture tiny electrical signals from forearm muscles across 8 channels and 8 time steps, forming 64 numerical features.',
-    st2: 'Step 02', p2Title: 'AI Gesture Classification', p2Desc: 'Our trained HistGradientBoosting model classifies the intended hand movement with 96.02% accuracy on unseen test data.',
-    st3: 'Step 03', p3Title: 'Five-Finger Actuation', p3Desc: 'The controller translates each classification into servo angles from 0 to 90 degrees to drive five independent fingers inside a 3D-printed frame.',
+    missionSub: 'We have not solved this problem yet. This is simply what we could build today while learning, so a real path can begin.',
+    missionQuote: '"Inside the hospitals of Taiz, you see children who had no part in the war and no fault in any of it, losing their limbs at an age when they should only be holding a pen and playing."',
+    missionP1: 'Living through war and siege in Taiz, we witnessed firsthand the painful difference between types of amputation. A child who loses a leg can sometimes receive a simple, lightweight prosthetic to help them stand and walk again. A child who loses a hand is usually left with no functional replacement at all, unable to write their schoolwork or rely on themselves, because commercial smart hands remain far beyond what ordinary families here can afford.',
+    missionP2: 'We also understand a real dilemma in charitable support. Donors naturally prefer funding a ready-made imported limb, even at a very high cost, because it solves an urgent need for one child today. That instinct is completely understandable. Yet over the longer term, if resources spent importing one or two commercial limbs are pooled into local development and open designs, they could open the door to helping three children or more at a far lower cost.',
+    missionP3: 'We say this plainly and without exaggeration: what we built here has not solved the problem, not even a small fraction of it. Turning a digital prototype into a safe, physical hand in Yemen requires fabrication workshops, specialized tools, and rigorous testing that are difficult to access today. This project is simply a first glimpse and what we were able to accomplish while still students. We keep every file open, and once we complete our studies, we intend to continue developing and testing it until a practical, low-cost local solution becomes possible.',
+    realityTitle: 'Context & Current Scope',
+    r1Title: 'Global Access Gap',
+    r1Desc: 'Reports by the WHO and ICRC consistently highlight that high commercial prices and a lack of local maintenance keep assistive prosthetics out of reach for most people in conflict-affected and low-income regions.',
+    r2Title: 'Two Verified Digital Modules',
+    r2Desc: 'Currently, the EMG classifier (Python) and the 5-finger servo circuit (Wokwi) operate and are validated independently. Connecting them on physical hardware is the focus of the next phase.',
+    r3Title: 'Why Open-Source & 3D Printing?',
+    r3Desc: 'Using open 3D-printable structures and widely available electronic components removes proprietary markups and makes future local assembly and repair feasible.',
+    impactNote: '<strong>Open Foundation:</strong> All code, evaluation charts, circuit files, and 3D models are published openly for students, workshops, and supporters to build upon.',
+    st1: 'Step 01', p1Title: 'Reading Muscle Signals', p1Desc: 'Surface EMG sensors record subtle electrical activity from forearm muscles across 8 channels and 8 time steps, producing 64 numerical features per sample.',
+    st2: 'Step 02', p2Title: 'AI Gesture Classification', p2Desc: 'Our trained HistGradientBoosting model classifies four distinct hand gestures with 96.02% test accuracy on 2,336 unseen recorded samples.',
+    st3: 'Step 03', p3Title: 'Five-Finger Actuation', p3Desc: 'The microcontroller translates each gesture into servo angles between 0 and 90 degrees to drive five independent fingers inside a 3D-printed frame.',
     idx03: '03 · Artificial Intelligence Lab',
     aiTitle: 'Muscle Signal Classification',
-    aiSub: 'Trained and evaluated on 11,678 real muscle-signal recordings across four hand gestures using standardized pipelines.',
-    labTitle: 'Interactive Gesture Simulator',
-    labSub: 'Select a gesture to inspect its signal pattern, model precision, and target finger angles.',
+    aiSub: 'Trained and evaluated on 11,678 recorded forearm EMG samples across four hand gestures using standardized preprocessing pipelines.',
+    labTitle: 'Gesture Output Demonstration',
+    labSub: 'Illustrative view showing each gesture\'s recorded F1 score, signal pattern, and mapped finger angles.',
     g0: 'Full Fist', g1: 'Two Fingers', g2: 'Open Hand', g3: 'Light Grip',
-    waveTitle: 'Muscle Signal Waveform', predLabel: 'Model Prediction',
+    waveTitle: 'Illustrative EMG Waveform', predLabel: 'Classified Gesture',
     fThumb: 'Thumb', fIndex: 'Index', fMiddle: 'Middle', fRing: 'Ring', fPinky: 'Pinky',
     ch1Title: 'Algorithm Comparison', ch1Desc: 'HistGradientBoosting achieved 96.02% accuracy, outperforming Extra Trees at 94.61% and Random Forest at 92.29%.',
     ch2Title: 'Confusion Matrix', ch2Desc: 'Evaluated on 2,336 unseen test samples with strong diagonal accuracy across all four hand gestures.',
-    ch3Title: 'Raw Muscle Signal Patterns', ch3Desc: 'Distinct electrical patterns across eight forearm channels enable reliable separation between gestures.',
+    ch3Title: 'Raw Muscle Signal Patterns', ch3Desc: 'Distinct electrical amplitudes across eight forearm channels enable reliable separation between gestures.',
     idx04: '04 · Simulation & 3D Design',
     mechaTitle: 'Live Circuit & Mechanical Structure',
-    mechaSub: 'Test the five-finger electronic control circuit directly below, and inspect the complete 3D mechanical model in Onshape.',
+    mechaSub: 'Test the five-finger electronic control circuit directly below, and inspect the full 3D mechanical model in Onshape.',
     wokwiTitle: 'Live Five-Servo Control Circuit', badgeLive: 'Live Simulation',
     wokwiHint: 'Press Play, use the two green buttons to open and close the hand, or type 1 to 5, o, or c in the lower bar.',
     btnOpenWokwi: 'Open Fullscreen ↗',
@@ -371,77 +475,80 @@ const TRANSLATIONS = {
     btnOpenCAD: 'Inspect 3D Model in Onshape ↗',
     idx05: '05 · Future Path & Team',
     teamTitle: 'What We Built and What Comes Next',
-    teamSub: 'Clear roles, open documentation, and a realistic roadmap from today\'s digital prototype to a physical hand.',
-    ph1Tag: 'Phase 01 · Completed', ph1Title: 'Digital Prototype & AI Model', ph1Desc: 'Trained the muscle-signal model to 96.02% accuracy, verified the five-finger control circuit, and completed the 3D mechanical model.',
-    ph2Tag: 'Phase 02 · Next', ph2Title: 'Local 3D-Printed Unit', ph2Desc: 'Printing the physical structure locally, assembling affordable motors and surface sensors, and validating real-time response.',
-    ph3Tag: 'Phase 03 · Future', ph3Title: 'Wider Access & Lower Limbs', ph3Desc: 'Collaborating with supporters and local workshops to reach families in need and expand the open design to lower limbs.',
+    teamSub: 'Clear roles, open files, and an honest path from today\'s student prototype to future physical development.',
+    ph1Tag: 'Phase 01 · Completed', ph1Title: 'Digital Prototype & AI Model', ph1Desc: 'Trained the muscle-signal model to 96.02% test accuracy on recorded data, verified the five-finger control circuit, and completed the 3D mechanical model.',
+    ph2Tag: 'Phase 02 · Next', ph2Title: 'Local 3D Print & Sensor Calibration', ph2Desc: 'Printing the physical structure locally, integrating affordable servos and fewer low-cost surface sensors, and retraining the model for real-time hardware response.',
+    ph3Tag: 'Phase 03 · After Graduation', ph3Title: 'Sustained Local Development', ph3Desc: 'Dedicating deeper engineering work after graduation alongside local workshops and supporters to refine durability and reach families in need.',
     omarName: 'Omar Saeed Mohammed Ali Rageh',
     omarRole: 'AI Model, Data Analysis & Web Platform',
-    omarBio: 'Developed the muscle-signal classification pipeline, benchmarked three machine learning algorithms to reach 96.02% accuracy, generated the evaluation charts, and designed and built this interactive showcase.',
+    omarBio: 'Built the muscle-signal classification pipeline, compared three machine learning algorithms to reach 96.02% test accuracy, generated the evaluation charts, and designed and developed this interactive showcase.',
     ot1: 'AI Modeling', ot2: 'Signal Analysis', ot3: 'Web Development',
     abdName: 'Abdullah Abdulkareem Abdullah Naji',
     abdRole: '3D Mechanical Design & Control Circuit',
-    abdBio: 'Designed the five-channel servo control circuit and its actuation firmware in Wokwi, and engineered the complete 3D-printable prosthetic hand and forearm model in Onshape.',
+    abdBio: 'Designed the five-channel servo control circuit and its actuation firmware in Wokwi, and engineered the full 3D-printable prosthetic hand and forearm model in Onshape.',
     at1: '3D Design', at2: 'Circuit Control', at3: 'Embedded Code'
   },
   ar: {
     topBrand: 'نبض',
     topCenter: 'نموذج أولي مفتوح المصدر ليد صناعية ذكية',
-    heroEyebrow: 'الخطوة الأولى نحو أطراف ذكية في متناول الجميع',
+    heroEyebrow: 'خطوة أولية نحو أطراف ذكية في متناول من يحتاجها',
     heroTitle: 'إعادة الحركة عبر <span class="accent">تصميم ذكي</span> يفتح باب الأمل.',
-    heroLead: 'نموذج أولي مفتوح المصدر ليد صناعية ذكية منخفضة التكلفة طُوِّر في اليمن، يجمع بين نموذج ذكاء اصطناعي يقرأ إشارات العضلات بدقة 96.02% ونظام تحكم بخمسة أصابع وهيكل قابل للطباعة ثلاثية الأبعاد.',
+    heroLead: 'نموذج أولي رقمي مفتوح المصدر ليد صناعية ذكية منخفضة التكلفة انطلق من تعز في اليمن، يجمع بين تصنيف إشارات العضلات والتحكم بخمسة أصابع وهيكل قابل للطباعة ثلاثية الأبعاد.',
     btnTrySim: 'جرّب الدائرة الحية',
     btnExploreAI: 'استكشف مختبر الذكاء',
     btnGithub: 'الملفات والكود ↗',
-    m1: 'دقة النموذج', m2: 'عينة عضلية', m3: 'أصابع مستقلة', m4: 'التكلفة المستهدفة',
+    m1: 'دقة الاختبار', m2: 'عينة عضلية', m3: 'أصابع مستقلة', m4: 'حركات مصنّفة',
     idx02: '02 · القصة',
     missionTitle: 'من أين بدأت هذه الفكرة',
-    missionSub: 'هذا ما استطعنا إنجازه اليوم بإمكاناتنا الحالية، وبإذن الله نواصل تطويره وتوسيعه مستقبلاً.',
-    missionQuote: '«بدأت الفكرة حين رأينا أطفالاً لا ذنب لهم في هذه الحرب ولا دخل لهم فيها، فقدوا أطرافهم بينما كل ما يريدونه هو أن يلعبوا ويكتبوا ويعيشوا أحلامهم.»',
-    missionP1: 'في اليمن، خلّفت سنوات الحرب والألغام آلاف المصابين ببتر في الأطراف، وبينهم أطفال يحملون أحلاماً بسيطة مثل الإمساك بقلم أو اللعب مع أقرانهم، غير أن إمكانات أسرهم لا تسمح بتوفير طرف صناعي ذكي.',
-    missionP2: 'الأطراف الصناعية الذكية التي تستجيب لإشارات العضلات تُباع عالمياً بعشرات الآلاف من الدولارات، وعند استيرادها إلى اليمن تتضاعف العوائق بسبب الوساطة والشحن وغياب الصيانة المحلية، فتصبح بعيدة المنال عن الأسر البسيطة.',
-    missionP3: 'نقولها بوضوح وصدق: هذا النموذج لم يحل المشكلة بعد، بل هو ما قدرنا عليه اليوم بما نملك من أدوات ومعرفة، نضعه مفتوحاً أمام الجميع ليكون أساساً عملياً نطوره مستقبلاً بإذن الله ونسعى لدعمه حتى يصبح أرخص وأقوى ويصل إلى من يحتاجه فعلاً.',
-    costTitle: 'مقارنة تقديرية لفجوة التكلفة',
-    c1: 'يد ذكية تجارية عالمياً',
-    c2: 'طرف إلكتروني مستورد في اليمن',
-    c3: 'التكلفة المستهدفة للتصنيع المحلي',
-    impactNote: '<strong>مفتوح للدعم والتطوير:</strong> جميع ملفات التدريب والدائرة الإلكترونية والتصميم ثلاثي الأبعاد موثقة بوضوح، لتسهيل تحويل المشروع إلى واقع ملموس عند توفر الدعم أو الورش المحلية.',
-    st1: 'الخطوة الأولى', p1Title: 'قراءة إشارات العضلات', p1Desc: 'تلتقط الحساسات السطحية نبضات كهربائية دقيقة من عضلات الساعد عبر 8 قنوات و8 لحظات زمنية لتكوين 64 قيمة رقمية.',
-    st2: 'الخطوة الثانية', p2Title: 'التصنيف بالذكاء الاصطناعي', p2Desc: 'يقوم النموذج المدرَّب بتمييز الحركة المقصودة لليد بدقة اختبار بلغت 96.02% على بيانات لم يرها سابقاً.',
-    st3: 'الخطوة الثالثة', p3Title: 'تحريك الأصابع الخمسة', p3Desc: 'يترجم المتحكم كل قرار إلى زوايا دقيقة من 0 إلى 90 درجة لتحريك خمسة محركات مستقلة داخل هيكل مطبوع ثلاثياً.',
+    missionSub: 'لم نحل المشكلة بعد؛ هذا ببساطة ما استطعنا بناءه ونحن في مقاعد الدراسة لتبدأ خطوة حقيقية.',
+    missionQuote: '«في مستشفيات تعز، ترى أطفالاً لا علاقة لهم بالحرب ولا ذنب لهم فيما جرى، فقدوا أطرافهم في عمر يفترض أن ينشغل فيه الطفل بقلم ودفتر وملعب.»',
+    missionP1: 'عشنا في تعز حرباً وحصاراً جعلنا نرى عن قرب قسوة الفارق بين أنواع البتر. الطفل الذي يفقد ساقه قد يجد أحياناً طرفاً بسيطاً وخفيفاً يعينه على الوقوف والمشي، أما من يفقد يده فغالباً يبقى بلا بديل عملي يمكّنه من الكتابة أو خدمة نفسه، لأن الأيادي الذكية التجارية تفوق قدرة الأسر هنا بكثير.',
+    missionP2: 'ونفهم أيضاً معضلة واقعية في مسار الدعم: يميل المتبرعون بطبيعة الحال إلى تمويل طرف جاهز ومستورد رغم كلفته العالية لأنه يلبي حاجة طفل واحد اليوم، وهذا شعور إنساني مفهوم. لكن على المدى الأطول، لو جُمعت الموارد التي تُنفق لتوفير طرف أو اثنين من الخارج ووُجّهت نحو تطوير محلي وتصاميم مفتوحة، فقد تفتح الباب لاحقاً لمساعدة ثلاثة أطفال أو أكثر بكلفة أقل.',
+    missionP3: 'نقولها بلا مواربة: ما أنجزناه هنا لم يعالج المشكلة، ولا حتى جزءاً يسيراً منها. تحويل نموذج رقمي إلى يد آمنة وملموسة في اليمن يحتاج ورشاً وأدوات وتجارب شاقة لا تتوفر بسهولة اليوم. هذا العمل هو لمحة أولى وأقصى ما قدرنا عليه ونحن طلاب؛ أبقينا ملفاته مفتوحة، وبعد التخرج نطمح لمواصلة العمل عليه وتطويره حتى يصبح حلاً محلياً عملياً في متناول المحتاجين.',
+    realityTitle: 'السياق والحدود الحالية',
+    r1Title: 'فجوة الوصول عالمياً',
+    r1Desc: 'تشير تقارير منظمة الصحة العالمية واللجنة الدولية للصليب الأحمر باستمرار إلى أن الأسعار التجارية وغياب الصيانة المحلية يحرمان أغلب المحتاجين في مناطق النزاع من الأطراف المساعدة.',
+    r2Title: 'وحدتان رقميتان مستقلتان',
+    r2Desc: 'يعمل نموذج التصنيف في بايثون ودائرة المحركات في Wokwi حالياً وتُختبر كل منهما على حدة؛ وربطهما على عتاد فعلي هو محور المرحلة القادمة.',
+    r3Title: 'لماذا المصدر المفتوح والطباعة 3D؟',
+    r3Desc: 'الاعتماد على هياكل قابلة للطباعة وقطع إلكترونية متداولة يقلص الكلفة الاحتكارية ويجعل التجميع والصيانة محلياً أكثر واقعية.',
+    impactNote: '<strong>أساس مفتوح:</strong> جميع الأكواد والرسوم والدوائر والتصاميم متاحة بوضوح ليواصل عليها الطلبة والورش والداعمون.',
+    st1: 'الخطوة الأولى', p1Title: 'قراءة إشارات العضلات', p1Desc: 'تلتقط الحساسات السطحية نشاطاً كهربائياً دقيقاً من عضلات الساعد عبر 8 قنوات و8 لحظات زمنية لتكوين 64 قيمة رقمية لكل عينة.',
+    st2: 'الخطوة الثانية', p2Title: 'تصنيف الحركة بالذكاء', p2Desc: 'يصنّف نموذج HistGradientBoosting أربع حركات لليد بدقة اختبار 96.02% على 2,336 عينة مسجلة لم تُستخدم في التدريب.',
+    st3: 'الخطوة الثالثة', p3Title: 'تحريك الأصابع الخمسة', p3Desc: 'يحوّل المتحكم كل حركة إلى زوايا بين 0 و90 درجة لتحريك خمسة أصابع مستقلة داخل هيكل مطبوع ثلاثياً.',
     idx03: '03 · مختبر الذكاء الاصطناعي',
     aiTitle: 'تصنيف إشارات العضلات',
-    aiSub: 'تم تدريب النموذج واختباره على 11,678 تسجيلاً حقيقياً لإشارات العضلات عبر أربع حركات مختلفة لليد.',
-    labTitle: 'محاكي التنبؤ التفاعلي',
-    labSub: 'اختر إحدى الحركات الأربع لمشاهدة شكل الإشارة، ودقة التنبؤ، وزوايا الأصابع الخمسة.',
+    aiSub: 'دُرّب النموذج واختُبر على 11,678 عينة مسجلة من عضلات الساعد لأربع حركات عبر خطوات معالجة موحدة.',
+    labTitle: 'عرض توضيحي لمخرجات النموذج',
+    labSub: 'تمثيل توضيحي يعرض قيمة F1 المسجلة لكل حركة ونمط الإشارة وزوايا الأصابع المقابلة.',
     g0: 'قبضة كاملة', g1: 'إصبعان', g2: 'فتح اليد', g3: 'إمساك خفيف',
-    waveTitle: 'موجة إشارة العضلة', predLabel: 'تنبؤ النموذج',
+    waveTitle: 'موجة توضيحية لإشارة العضلة', predLabel: 'الحركة المصنّفة',
     fThumb: 'الإبهام', fIndex: 'السبابة', fMiddle: 'الوسطى', fRing: 'البنصر', fPinky: 'الخنصر',
-    ch1Title: 'مقارنة الخوارزميات', ch1Desc: 'حقق النموذج الأفضل دقة 96.02% متفوقاً على الخوارزميتين الأخريين اللتين سجلتا 94.61% و92.29%.',
-    ch2Title: 'مصفوفة الالتباس', ch2Desc: 'اختُبر النموذج على 2,336 عينة غير مرئية سابقاً وأظهر دقة عالية ومتوازنة عبر الحركات الأربع.',
-    ch3Title: 'أنماط إشارات العضلات', ch3Desc: 'تظهر فروق واضحة في السعة الكهربائية عبر القنوات الثماني مما يمكّن النموذج من التفريق بين الحركات.',
+    ch1Title: 'مقارنة الخوارزميات', ch1Desc: 'سجّل HistGradientBoosting دقة 96.02% متقدماً على Extra Trees (94.61%) وRandom Forest (92.29%).',
+    ch2Title: 'مصفوفة الالتباس', ch2Desc: 'تقييم على 2,336 عينة اختبار غير مرئية يُظهر تقارباً واضحاً في الدقة عبر الحركات الأربع.',
+    ch3Title: 'أنماط إشارات العضلات الخام', ch3Desc: 'تباين السعات الكهربائية عبر القنوات الثماني يتيح فصلاً عملياً بين الحركات المسجلة.',
     idx04: '04 · المحاكاة والتصميم ثلاثي الأبعاد',
     mechaTitle: 'الدائرة الحية والهيكل الميكانيكي',
-    mechaSub: 'جرّب دائرة التحكم بالأصابع الخمسة مباشرة في الأسفل، واستعرض التصميم ثلاثي الأبعاد الكامل.',
+    mechaSub: 'اختبر دائرة التحكم بخمسة محركات مباشرة في الأسفل، واستعرض المجسم ثلاثي الأبعاد في Onshape.',
     wokwiTitle: 'دائرة التحكم الحية بخمسة محركات', badgeLive: 'محاكاة حية',
-    wokwiHint: 'اضغط زر التشغيل، ثم استخدم الزرين الأخضرين لفتح وإغلاق اليد، أو اكتب الأرقام من 1 إلى 5 في الشريط السفلي.',
+    wokwiHint: 'اضغط التشغيل، واستخدم الزرين الأخضرين لفتح وإغلاق اليد، أو اكتب 1 إلى 5 أو o أو c في الشريط السفلي.',
     btnOpenWokwi: 'فتح بشاشة كاملة ↗',
-    cadTitle: 'المجسم ثلاثي الأبعاد لليد والساعد', badge3d: 'تصميم ثلاثي الأبعاد',
-    sp1: 'منصة التصميم', sp2: 'قنوات الحركة', sp2v: '5 أصابع مستقلة', sp3: 'منافذ التحكم', sp4: 'صلاحية الوصول', sp4v: 'للعرض فقط',
-    btnOpenCAD: 'استعراض المجسم ثلاثي الأبعاد ↗',
+    cadTitle: 'مجسم اليد والساعد ثلاثي الأبعاد', badge3d: 'تصميم ثلاثي الأبعاد',
+    sp1: 'منصة التصميم', sp2: 'القنوات النشطة', sp2v: '5 أصابع مستقلة', sp3: 'منافذ التحكم', sp4: 'نمط الوصول', sp4v: 'للعرض العام فقط',
+    btnOpenCAD: 'استعراض المجسم في Onshape ↗',
     idx05: '05 · المسار المستقبلي والفريق',
     teamTitle: 'ما أنجزناه وما نطمح إليه',
-    teamSub: 'أدوار واضحة وتوثيق مفتوح وخطوات واقعية للانتقال من النموذج الرقمي إلى يد حقيقية.',
-    ph1Tag: 'المرحلة الأولى · مكتملة', ph1Title: 'النموذج الرقمي والذكاء الاصطناعي', ph1Desc: 'تدريب نموذج تصنيف إشارات العضلات بدقة 96.02%، والتحقق من دائرة الخمسة أصابع، وإنجاز التصميم ثلاثي الأبعاد.',
-    ph2Tag: 'المرحلة الثانية · القادمة', ph2Title: 'الطباعة المحلية والتجربة الواقعية', ph2Desc: 'طباعة الهيكل محلياً وتركيب المحركات والحساسات السطحية الاقتصادية واختبار الاستجابة اللحظية.',
-    ph3Tag: 'المرحلة الثالثة · مستقبلاً', ph3Title: 'التوسع المجتمعي والأطراف السفلية', ph3Desc: 'التعاون مع الداعمين والورش المحلية لإيصال الأطراف للمحتاجين وتوسيع الفكرة لتشمل الأطراف السفلية.',
+    teamSub: 'أدوار واضحة وملفات مفتوحة ومسار واقعي من نموذج طلابي رقمي إلى تطوير مادي أوسع.',
+    ph1Tag: 'المرحلة 01 · مكتملة', ph1Title: 'النموذج الرقمي والذكاء الاصطناعي', ph1Desc: 'تدريب النموذج على البيانات المسجلة بدقة اختبار 96.02%، والتحقق من دائرة الخمسة أصابع، وإنجاز المجسم ثلاثي الأبعاد.',
+    ph2Tag: 'المرحلة 02 · القادمة', ph2Title: 'الطباعة المحلية ومعايرة الحساسات', ph2Desc: 'طباعة الهيكل محلياً ودمج محركات اقتصادية وعدد أقل من الحساسات السطحية مع إعادة التدريب للاستجابة الفعلية.',
+    ph3Tag: 'المرحلة 03 · بعد التخرج', ph3Title: 'تطوير محلي مستدام', ph3Desc: 'تكريس جهد هندسي أعمق بعد التخرج بالشراكة مع الورش المحلية والداعمين لتحسين المتانة والوصول للأسر المحتاجة.',
     omarName: 'عمر سعيد محمد علي راجح',
-    omarRole: 'الذكاء الاصطناعي وتحليل البيانات وبناء الموقع',
-    omarBio: 'تولى تجهيز بيانات إشارات العضلات، ومقارنة ثلاث خوارزميات للوصول إلى دقة 96.02%، واستخراج الرسوم التقييمية، وتصميم وبرمجة منصة العرض التفاعلية.',
+    omarRole: 'نموذج الذكاء الاصطناعي وتحليل البيانات ومنصة الويب',
+    omarBio: 'بنى خط معالجة إشارات العضلات، وقارن ثلاث خوارزميات للوصول إلى دقة اختبار 96.02%، وولّد رسوم التقييم، وصمم وطوّر هذه المنصة التفاعلية.',
     ot1: 'نماذج الذكاء', ot2: 'تحليل الإشارات', ot3: 'تطوير الويب',
     abdName: 'عبد الله عبد الكريم عبد الله ناجي',
-    abdRole: 'التصميم ثلاثي الأبعاد ودائرة التحكم',
-    abdBio: 'تولى تصميم دائرة التحكم بالمحركات الخمسة وبرمجتها في المحاكي الإلكتروني، وتصميم الهيكل الميكانيكي ثلاثي الأبعاد لليد والساعد.',
+    abdRole: 'التصميم الميكانيكي 3D ودائرة التحكم',
+    abdBio: 'صمّم دائرة التحكم بخمس قنوات وبرمجتها في Wokwi، وهندس نموذج اليد والساعد القابل للطباعة ثلاثية الأبعاد في Onshape.',
     at1: 'تصميم ثلاثي الأبعاد', at2: 'دوائر التحكم', at3: 'برمجة المتحكم'
   }
 };
